@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>OCR Image to Text</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: #f8f9fa; }
+        .output-img { max-width: 300px; max-height: 400px; margin-bottom: 20px; }
+        .container { max-width: 600px; margin: auto; }
+        textarea { resize: vertical; }
+        #loadingSpinner { display: none; }
+        #imagePreview { display: none; }
+        #resultContainer { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container py-5">
+        <h2 class="mb-4 text-center">OCR Image to Text App</h2>
+
+        <form id="uploadForm" method="post" enctype="multipart/form-data" class="mb-4">
+            <input type="file" name="image" accept="image/*" class="form-control mb-3" required id="imageInput">
+            <button type="submit" class="btn btn-primary w-100" id="submitBtn">Upload & Extract Text</button>
+        </form>
+
+        <!-- Image Preview -->
+        <div class="text-center mb-3" id="imagePreview">
+            <p class="fw-bold">Image Preview:</p>
+            <img id="previewImg" class="output-img border" alt="Image Preview">
+        </div>
+
+        <!-- Loading Spinner -->
+        <div class="text-center mb-3" id="loadingSpinner">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p>Processing image, please wait...</p>
+        </div>
+
+        <!-- Extracted Text Output -->
+        <div id="resultContainer">
+            <h4>Extracted Text:</h4>
+            <textarea id="resultArea" class="form-control" rows="10" readonly></textarea>
+            <button class="btn btn-success mt-3" id="downloadBtn">Download Text</button>
+        </div>
+    </div>
+
+    <!-- Hidden extracted text container for JS to parse -->
+    <div id="extractedTextContent" style="display:none;">{{ text }}</div>
+
+    <script>
+        const uploadForm = document.getElementById('uploadForm');
+        const imageInput = document.getElementById('imageInput');
+        const previewImg = document.getElementById('previewImg');
+        const imagePreview = document.getElementById('imagePreview');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const submitBtn = document.getElementById('submitBtn');
+        const resultContainer = document.getElementById('resultContainer');
+        const resultArea = document.getElementById('resultArea');
+        const downloadBtn = document.getElementById('downloadBtn');
+
+        // Show selected image preview
+        imageInput.addEventListener('change', function() {
+            const file = this.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    previewImg.src = e.target.result;
+                    imagePreview.style.display = 'block';
+                }
+                reader.readAsDataURL(file);
+            } else {
+                previewImg.src = '';
+                imagePreview.style.display = 'none';
+            }
+        });
+
+        // Handle form submit via AJAX
+        uploadForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            loadingSpinner.style.display = 'block';
+            submitBtn.disabled = true;
+            resultContainer.style.display = 'none';
+
+            const formData = new FormData();
+            formData.append('image', imageInput.files[0]);
+
+            fetch('/', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.text())
+            .then(html => {
+                // Parse extracted text from response HTML
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                const extracted = doc.querySelector('#extractedTextContent');
+                const extractedText = extracted ? extracted.textContent.trim() : 'No text found';
+
+                loadingSpinner.style.display = 'none';
+                submitBtn.disabled = false;
+
+                // Show extracted text
+                resultArea.value = extractedText;
+                resultContainer.style.display = 'block';
+            })
+            .catch(() => {
+                alert('Error processing image');
+                loadingSpinner.style.display = 'none';
+                submitBtn.disabled = false;
+            });
+        });
+
+        // Download extracted text as .txt file
+        downloadBtn.addEventListener('click', () => {
+            const text = resultArea.value;
+            const blob = new Blob([text], {type: 'text/plain'});
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'extracted_text.txt';
+            a.click();
+            window.URL.revokeObjectURL(url);
+        });
+    </script>
+</body>
+</html>
